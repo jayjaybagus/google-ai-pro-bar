@@ -16,7 +16,7 @@ struct MenuBarPopoverView: View {
         if let detail = state.liveDetail(for: section) { return detail }
         let note: String, rule: String
         switch section {
-        case .aiCredits: (note, rule) = (state.lastAiCreditsText, "Expires monthly")
+        case .aiCredits: (note, rule) = (state.lastAiCreditsText, "Extra credits beyond plan limits")
         case .cloudBilling: (note, rule) = (state.lastCloudCreditsText, state.hasClaimedCloudCredits ? "12-month rollover" : "Claim the $10 credits in AI Studio")
         case .storage: (note, rule) = (state.lastStorageText, "5 TB shared")
         default: (note, rule) = ("", section.subtitle)
@@ -65,6 +65,12 @@ struct MenuBarPopoverView: View {
                         problem: state.problem(for: section)
                     ) { openDashboard(on: section) }
                 }
+                // Google Vids shows no balance anywhere, so the row states the allowance and no figure.
+                QuickRow(
+                    icon: "video.badge.waveform.fill", tint: .mint, title: "Google Vids",
+                    subtitle: "500 s + 25 avatars/mo · Google shows no balance",
+                    value: nil, problem: nil
+                ) { if let u = URL(string: "https://vids.google.com") { NSWorkspace.shared.open(u) } }
             }
 
             SyncStatusLine(state: state)
@@ -81,7 +87,7 @@ struct MenuBarPopoverView: View {
                     if let u = URL(string: "https://gemini.google.com") { NSWorkspace.shared.open(u) }
                 }
                 MiniChip("Flow", icon: "film.stack.fill", tint: .pink) {
-                    if let u = URL(string: "https://labs.google/flow") { NSWorkspace.shared.open(u) }
+                    if let u = URL(string: "https://flow.google.com") { NSWorkspace.shared.open(u) }
                 }
                 MiniChip("Vids", icon: "video.badge.waveform.fill", tint: .mint) {
                     if let u = URL(string: "https://vids.google.com") { NSWorkspace.shared.open(u) }

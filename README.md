@@ -5,16 +5,19 @@ A lightweight native macOS menu bar app (SwiftUI) that puts **all Google AI Pro 
 ## Features
 
 - **Menu Bar Popover + Full Dashboard Window**
-  - Live figures for your credits, API usage and storage, monthly reset countdown, and one-click links to Gemini, Flow, Vids, and Colab.
+  - Live figures for your Flow credits, Colab compute units, Cloud credits, API usage and storage, a reset countdown read from Flow, and one-click links to Gemini, Flow, Vids, and Colab.
   - Full dashboard with sidebar navigation and a complete catalog of Google AI Pro perks.
-- **4 Embedded Live Usage Tabs (Single Shared Google Session)**
+- **6 Embedded Live Usage Tabs (Single Shared Google Session)**
   - Sign in to Google once inside the app — all tabs share `WKWebsiteDataStore.default()`:
-    - **AI Credits (1,000/mo)** — `one.google.com/ai/activity`
+    - **Flow Credits (1,000/mo)** — `flow.google.com` (account panel)
+    - **AI Credits (top-up)** — `one.google.com/ai/activity`
+    - **Colab Compute Units** — `colab.research.google.com` (Runtime → View resources)
     - **Cloud Credits ($10/mo)** — `console.cloud.google.com/billing`
     - **AI Studio Usage** — `aistudio.google.com/usage`
     - **Google One Storage** — `one.google.com/storage`
 - **Expiry & Reset Rules at a Glance**
-  - **Expires monthly:** 1,000 AI Credits (Flow/Whisk), Google Vids (500s Veo clips + 25 AI avatars), Google Colab (200 compute units).
+  - **Expires monthly:** 1,000 Flow credits, Google Vids (500s Veo clips + 25 AI avatars). Google does not show a remaining amount for Vids, so the app lists the allowance only.
+  - **90-day rollover:** Google Colab (200 compute units per month).
   - **12-month rollover:** $10/mo Google Cloud / Gemini API credits (accumulates, oldest spent first).
   - **Rolling quotas:** Antigravity (5h/weekly), Gemini App, Deep Research, NotebookLM, Gemini CLI, Code Assist, Jules.
   - **No expiry:** Google One 5 TB storage (+5 family members), Workspace AI, Firebase Studio, Google Home Premium, Google Meet Premium, YouTube Premium Lite.

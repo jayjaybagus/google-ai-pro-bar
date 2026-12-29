@@ -7,6 +7,22 @@ public struct UsageMetrics: Codable, Equatable {
         public init(balance: Int) { self.balance = balance }
     }
 
+    /// Balance as shown in the Flow account panel. Can exceed the monthly plan credits.
+    public struct Flow: Codable, Equatable {
+        public var credits: Int
+        /// Day the monthly credits are renewed, which is also the billing day of the plan.
+        public var resetDateISO: String?
+        public init(credits: Int, resetDateISO: String?) {
+            self.credits = credits
+            self.resetDateISO = resetDateISO
+        }
+    }
+
+    public struct Colab: Codable, Equatable {
+        public var computeUnits: Double
+        public init(computeUnits: Double) { self.computeUnits = computeUnits }
+    }
+
     public struct CloudCredit: Codable, Equatable {
         public var name: String
         public var percentRemaining: Int?
@@ -65,13 +81,17 @@ public struct UsageMetrics: Codable, Equatable {
         }
     }
 
+    public var flow: Flow?
     public var aiCredits: AICredits?
+    public var colab: Colab?
     public var cloud: Cloud?
     public var aiStudio: AIStudio?
     public var storage: Storage?
 
-    public init(aiCredits: AICredits? = nil, cloud: Cloud? = nil, aiStudio: AIStudio? = nil, storage: Storage? = nil) {
+    public init(flow: Flow? = nil, aiCredits: AICredits? = nil, colab: Colab? = nil, cloud: Cloud? = nil, aiStudio: AIStudio? = nil, storage: Storage? = nil) {
+        self.flow = flow
         self.aiCredits = aiCredits
+        self.colab = colab
         self.cloud = cloud
         self.aiStudio = aiStudio
         self.storage = storage

@@ -5,6 +5,24 @@ public enum UsageParser {
 
     // MARK: Pages
 
+    public static func flow(_ t: [String], today: Date = Date()) -> UsageMetrics.Flow? {
+        guard let credits = t.lazy.compactMap({ groups($0, "^([\\d.,]+) (?:google )?flow[ -](?:guthaben|credit|punkte)") }).first.flatMap({ integer($0[0]) })
+        else { return nil }
+        let reset = t.first { matches($0, "zurückgesetzt|\\breset") }
+        return .init(credits: credits, resetDateISO: reset.flatMap { nextDate(in: $0, today: today) })
+    }
+
+    /// The sentence is partly English on German pages; an empty balance is written out as a word.
+    public static func colab(_ t: [String]) -> UsageMetrics.Colab? {
+        let unit = "(?:compute units?|recheneinheit(?:en)?)\\b"
+        for line in t {
+            guard let g = groups(line, "(?:^|\\s)(zero|no|keine|null|\\d[\\d.,]*) (?:verfügbaren? )?\(unit)") else { continue }
+            if let n = decimal(g[0]) { return .init(computeUnits: n) }
+            return .init(computeUnits: 0)
+        }
+        return nil
+    }
+
     public static func aiCredits(_ t: [String]) -> UsageMetrics.AICredits? {
         value(after: ["ki-guthaben", "ai credits"], in: t).flatMap(integer).map { .init(balance: $0) }
     }
@@ -114,6 +132,25 @@ public enum UsageParser {
             for format in formats {
                 if let date = formatter(locale, format).date(from: s) { return out.string(from: date) }
             }
+        }
+        return nil
+    }
+
+    /// Next occurrence of a day and month given without a year, such as `3. Mai um 9:15` or `May 3 at 9:15 AM`.
+    static func nextDate(in s: String, today: Date) -> String? {
+        let months = ["jan": 1, "feb": 2, "mär": 3, "mrz": 3, "mar": 3, "apr": 4, "mai": 5, "may": 5, "jun": 6, "jul": 7, "aug": 8,
+                      "sep": 9, "okt": 10, "oct": 10, "nov": 11, "dez": 12, "dec": 12]
+        let candidates = [groups(s, "\\b(\\d{1,2})\\.? (\\p{L}{3,})"), groups(s, "(\\p{L}{3,})\\.? (\\d{1,2})\\b(?!:)").map { [$0[1], $0[0]] }]
+        guard let (day, month) = candidates.lazy.compactMap({ g -> (Int, Int)? in
+            guard let g, let day = Int(g[0]), let month = months[String(g[1].lowercased().prefix(3))] else { return nil }
+            return (day, month)
+        }).first else { return nil }
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: today)
+        let year = calendar.component(.year, from: start)
+        for y in [year, year + 1] {
+            guard let date = calendar.date(from: DateComponents(year: y, month: month, day: day)), calendar.component(.month, from: date) == month else { continue }
+            if date >= start { return String(format: "%04d-%02d-%02d", y, month, day) }
         }
         return nil
     }

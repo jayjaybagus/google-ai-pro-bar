@@ -4,7 +4,9 @@ import SwiftUI
 /// Navigation sections for the dashboard window and live usage tabs.
 enum NavSection: String, CaseIterable, Identifiable, Codable {
     case overview = "Overview"
-    case aiCredits = "AI Credits (1,000/mo)"
+    case flow = "Flow Credits (1,000/mo)"
+    case aiCredits = "AI Credits (top-up)"
+    case colab = "Colab Compute Units"
     case cloudBilling = "Cloud Credits ($10/mo)"
     case aiStudio = "AI Studio Usage"
     case storage = "Google One Storage"
@@ -15,7 +17,9 @@ enum NavSection: String, CaseIterable, Identifiable, Codable {
     var slug: String {
         switch self {
         case .overview: return "overview"
+        case .flow: return "flow"
         case .aiCredits: return "ai_credits"
+        case .colab: return "colab"
         case .cloudBilling: return "cloud_billing"
         case .aiStudio: return "ai_studio"
         case .storage: return "storage"
@@ -26,7 +30,9 @@ enum NavSection: String, CaseIterable, Identifiable, Codable {
     var icon: String {
         switch self {
         case .overview: return "square.grid.2x2.fill"
+        case .flow: return "film.stack.fill"
         case .aiCredits: return "sparkles"
+        case .colab: return "bolt.horizontal.circle.fill"
         case .cloudBilling: return "dollarsign.circle.fill"
         case .aiStudio: return "cpu.fill"
         case .storage: return "externaldrive.fill.badge.icloud"
@@ -37,7 +43,9 @@ enum NavSection: String, CaseIterable, Identifiable, Codable {
     var tint: Color {
         switch self {
         case .overview: return .blue
+        case .flow: return .pink
         case .aiCredits: return .purple
+        case .colab: return .yellow
         case .cloudBilling: return .green
         case .aiStudio: return .orange
         case .storage: return .cyan
@@ -47,7 +55,10 @@ enum NavSection: String, CaseIterable, Identifiable, Codable {
 
     var liveURL: URL? {
         switch self {
+        case .flow: return URL(string: "https://flow.google.com/")
         case .aiCredits: return URL(string: "https://one.google.com/ai/activity")
+        // Public welcome notebook: opening it neither creates a file nor starts a runtime.
+        case .colab: return URL(string: "https://colab.research.google.com/notebooks/intro.ipynb")
         case .cloudBilling: return URL(string: "https://console.cloud.google.com/billing")
         case .aiStudio: return URL(string: "https://aistudio.google.com/usage")
         case .storage: return URL(string: "https://one.google.com/storage")
@@ -58,7 +69,9 @@ enum NavSection: String, CaseIterable, Identifiable, Codable {
     var subtitle: String {
         switch self {
         case .overview: return "All benefits, balances & expiry rules"
-        case .aiCredits: return "Google One · Flow, Whisk & overage"
+        case .flow: return "Video & image generation in Google Flow"
+        case .aiCredits: return "Bought credits for use beyond plan limits"
+        case .colab: return "GPU & accelerator time in notebooks"
         case .cloudBilling: return "Google Cloud Console · Credits & expiry"
         case .aiStudio: return "Gemini API usage & billing"
         case .storage: return "Drive, Gmail & Google Photos"
@@ -77,6 +90,7 @@ struct BenefitItem: Identifiable, Hashable {
 
     enum ExpiryKind: String, Hashable, Codable {
         case monthlyReset = "monthly_reset"
+        case rollover90Days = "rollover_90_days"
         case rollover12Months = "rollover_12_months"
         case rollingQuota = "rolling_quota"
         case ongoing = "ongoing"
@@ -84,6 +98,7 @@ struct BenefitItem: Identifiable, Hashable {
         var label: String {
             switch self {
             case .monthlyReset: return "Expires monthly"
+            case .rollover90Days: return "90-day rollover"
             case .rollover12Months: return "12-mo rollover"
             case .rollingQuota: return "Rolling quota"
             case .ongoing: return "No expiry"
@@ -93,7 +108,7 @@ struct BenefitItem: Identifiable, Hashable {
         var color: Color {
             switch self {
             case .monthlyReset: return .red
-            case .rollover12Months: return .orange
+            case .rollover90Days, .rollover12Months: return .orange
             case .rollingQuota: return .blue
             case .ongoing: return .green
             }
@@ -102,7 +117,7 @@ struct BenefitItem: Identifiable, Hashable {
         var icon: String {
             switch self {
             case .monthlyReset: return "exclamationmark.triangle.fill"
-            case .rollover12Months: return "calendar.badge.clock"
+            case .rollover90Days, .rollover12Months: return "calendar.badge.clock"
             case .rollingQuota: return "arrow.triangle.2.circlepath"
             case .ongoing: return "checkmark.shield.fill"
             }
@@ -139,13 +154,26 @@ enum GoogleAIProCatalog {
             externalURL: URL(string: "https://console.cloud.google.com/billing")
         ),
         BenefitItem(
-            id: "ai-credits-1000",
+            id: "flow-credits-1000",
+            category: .credits,
+            title: "Google Flow Credits",
+            badge: "1,000 / month",
+            summary: "Video and image generation in Google Flow. The balance is shown in the Flow account panel.",
+            expiryKind: .monthlyReset,
+            expiryNote: "Renewed on the monthly billing day: unused plan credits do not roll over.",
+            icon: "film.stack.fill",
+            tint: .pink,
+            targetSection: .flow,
+            externalURL: URL(string: "https://flow.google.com")
+        ),
+        BenefitItem(
+            id: "ai-credits",
             category: .credits,
             title: "Google AI Credits",
-            badge: "1,000 / month",
-            summary: "Compute-heavy generations in Google Flow (Veo video) and Whisk.",
-            expiryKind: .monthlyReset,
-            expiryNote: "Expires at monthly billing reset: unused included credits do not roll over. Purchased top-up packs have separate validity (typically 12 months).",
+            badge: "Top-up",
+            summary: "Bought credits to keep using AI models after reaching a plan limit. Separate from the monthly Flow credits.",
+            expiryKind: .rollover12Months,
+            expiryNote: "Purchased top-up packs have their own validity (typically 12 months).",
             icon: "sparkles",
             tint: .purple,
             targetSection: .aiCredits,
@@ -157,11 +185,11 @@ enum GoogleAIProCatalog {
             title: "Google Colab Compute Units",
             badge: "200 units / mo",
             summary: "Faster GPUs/accelerators and longer runtimes in Python/ML notebooks.",
-            expiryKind: .monthlyReset,
-            expiryNote: "Monthly Pro allowance — refreshes each billing cycle (unused monthly units expire).",
+            expiryKind: .rollover90Days,
+            expiryNote: "Granted monthly; unused units carry over and expire after 90 days.",
             icon: "bolt.horizontal.circle.fill",
             tint: .yellow,
-            targetSection: nil,
+            targetSection: .colab,
             externalURL: URL(string: "https://colab.research.google.com")
         ),
 
@@ -240,11 +268,11 @@ enum GoogleAIProCatalog {
             badge: "Veo & Image/Video",
             summary: "AI creative studio for cinematic video scenes (Flow) and visual remixes (Whisk).",
             expiryKind: .monthlyReset,
-            expiryNote: "Draws from your 1,000 monthly AI Credits, which expire at month end.",
+            expiryNote: "Draws from your 1,000 monthly Flow credits, renewed on the billing day.",
             icon: "film.stack.fill",
             tint: .pink,
-            targetSection: .aiCredits,
-            externalURL: URL(string: "https://labs.google/flow")
+            targetSection: .flow,
+            externalURL: URL(string: "https://flow.google.com")
         ),
         BenefitItem(
             id: "google-vids",
@@ -253,7 +281,7 @@ enum GoogleAIProCatalog {
             badge: "500s + 25 Avatars/mo",
             summary: "AI video creation in Workspace: up to 500 seconds of Veo video clips and 25 AI avatar generations per month.",
             expiryKind: .monthlyReset,
-            expiryNote: "Expires monthly at billing reset (no rollover; separate allowance from Flow/Whisk AI Credits).",
+            expiryNote: "Resets on the 1st of each month (Pacific Time), no rollover. Google shows no remaining amount, only a warning near the limit.",
             icon: "video.badge.waveform.fill",
             tint: .mint,
             targetSection: nil,

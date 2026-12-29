@@ -10,6 +10,30 @@ final class UsageParserTests: XCTestCase {
         XCTAssertNil(UsageParser.aiCredits(["KI-Guthaben erhalten", "500", "Guthaben", "5,49 €"]))
     }
 
+    func testFlowReadsBalanceAndResetDay() {
+        let today = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 20))!
+        XCTAssertEqual(UsageParser.flow(["1.234 Google Flow-Guthabenpunkte", "Wird am 3. Feb. um 9:15 zurückgesetzt", "Upgrade ausführen"], today: today),
+                       .init(credits: 1234, resetDateISO: "2027-02-03"))
+        XCTAssertEqual(UsageParser.flow(["77 Google Flow credits", "Resets Dec 3 at 9:15 AM"], today: today), .init(credits: 77, resetDateISO: "2026-12-03"))
+        XCTAssertEqual(UsageParser.flow(["0 Google Flow credits"], today: today), .init(credits: 0, resetDateISO: nil))
+        XCTAssertNil(UsageParser.flow(["Google Flow", "Upgrade ausführen"], today: today))
+    }
+
+    func testResetDayIsTodayOrLaterAndMustBeAMonth() {
+        let today = Calendar.current.date(from: DateComponents(year: 2026, month: 5, day: 7, hour: 18))!
+        XCTAssertEqual(UsageParser.nextDate(in: "Wird am 7. Mai um 9:15 zurückgesetzt", today: today), "2026-05-07")
+        XCTAssertEqual(UsageParser.nextDate(in: "Wird am 6. Mai um 9:15 zurückgesetzt", today: today), "2027-05-06")
+        XCTAssertEqual(UsageParser.nextDate(in: "Wird am 1. März zurückgesetzt", today: today), "2027-03-01")
+        XCTAssertNil(UsageParser.nextDate(in: "Resets in 12 hours", today: today))
+    }
+
+    func testColabReadsUnitsIncludingZeroAsAWord() {
+        XCTAssertEqual(UsageParser.colab(["You currently have zero compute units available. Resources offered free of charge are not guaranteed."])?.computeUnits, 0)
+        XCTAssertEqual(UsageParser.colab(["You currently have 87.5 compute units available."])?.computeUnits, 87.5)
+        XCTAssertEqual(UsageParser.colab(["Sie haben derzeit 87,5 Recheneinheiten."])?.computeUnits, 87.5)
+        XCTAssertNil(UsageParser.colab(["Sie haben Google AI Pro abonniert.", "Weitere Informationen"]))
+    }
+
     func testAIStudio() {
         let page = ["Preisstufe 1", "Zeitraum", "28 Tage", "Eingabetokens insgesamt", "123.456", "Ausgabetokens insgesamt", "7.890",
                     "Gesamtzahl der Anfragen", "42", "API-Anfragen insgesamt", "Alle API-Schlüssel"]

@@ -50,7 +50,7 @@ struct DashboardView: View {
                 OverviewContentView(state: state)
             case .tools:
                 ToolsDirectoryView(state: state)
-            case .aiCredits, .cloudBilling, .aiStudio, .storage:
+            case .flow, .aiCredits, .colab, .cloudBilling, .aiStudio, .storage:
                 LiveTabView(section: state.selectedSection, state: state)
             }
         }
@@ -74,15 +74,45 @@ private struct OverviewContentView: View {
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 6) {
-                        Stepper("Billing day: \(state.billingDay == 0 ? "not set" : String(state.billingDay))", value: $state.billingDay, in: 0...31)
-                            .help("Day of the month your plan renews. Used for the reset countdown.")
+                        Stepper("Billing day: \(state.billingDayLabel)", value: $state.billingDay, in: 0...31)
+                            .help("Day of the month your plan renews. Read from Google Flow; set it here only to override.")
                         SyncStatusLine(state: state)
                     }
                     .font(.caption)
                 }
 
-                // 4 Live Highlight Cards
+                // Live Highlight Cards
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 14)], spacing: 14) {
+                    LiveHighlightCard(
+                        title: "Google Flow",
+                        value: state.liveValue(for: .flow) ?? "1,000 / month",
+                        detail: state.liveDetail(for: .flow) ?? "Video & image generation",
+                        note: state.problem(for: .flow) ?? "Unused plan credits expire monthly",
+                        icon: "film.stack.fill",
+                        tint: .pink,
+                        actionTitle: "Open Flow"
+                    ) { state.selectedSection = .flow }
+
+                    LiveHighlightCard(
+                        title: "Google Colab",
+                        value: state.liveValue(for: .colab) ?? "Compute units",
+                        detail: "GPU & accelerator time",
+                        note: state.problem(for: .colab) ?? "Runtime → View resources",
+                        icon: "bolt.horizontal.circle.fill",
+                        tint: .yellow,
+                        actionTitle: "Open Colab"
+                    ) { state.selectedSection = .colab }
+
+                    LiveHighlightCard(
+                        title: "Google Vids",
+                        value: "No balance shown",
+                        detail: "500 s video + 25 avatars / month",
+                        note: "\(state.vidsResetLabel) · Google only warns near the limit",
+                        icon: "video.badge.waveform.fill",
+                        tint: .mint,
+                        actionTitle: "Open Vids"
+                    ) { if let u = URL(string: "https://vids.google.com") { NSWorkspace.shared.open(u) } }
+
                     LiveHighlightCard(
                         title: "Cloud / Gemini API",
                         value: state.liveValue(for: .cloudBilling) ?? "$10 / month",
@@ -95,9 +125,9 @@ private struct OverviewContentView: View {
 
                     LiveHighlightCard(
                         title: "Google AI Credits",
-                        value: state.liveValue(for: .aiCredits) ?? "1,000 / month",
-                        detail: "Flow & Whisk · Reset: \(state.resetLabel)",
-                        note: state.problem(for: .aiCredits) ?? "Unused credits expire monthly",
+                        value: state.liveValue(for: .aiCredits) ?? "Top-up",
+                        detail: "Extra credits beyond plan limits",
+                        note: state.problem(for: .aiCredits) ?? "Separate from the monthly Flow credits",
                         icon: "sparkles",
                         tint: .purple,
                         actionTitle: "Open Live Balance"
@@ -129,7 +159,7 @@ private struct OverviewContentView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         ExpiryRuleRow(
                             kind: .monthlyReset,
-                            title: "1,000 Google AI Credits (Flow & Whisk)",
+                            title: "Google Flow (1,000 credits)",
                             when: "Expires monthly · \(state.resetLabel)",
                             detail: "Unused monthly credits do not roll over. Purchased top-up packs have separate validity (typically 12 months)."
                         )
@@ -137,15 +167,15 @@ private struct OverviewContentView: View {
                         ExpiryRuleRow(
                             kind: .monthlyReset,
                             title: "Google Vids (500s Veo clips + 25 AI avatars)",
-                            when: "Expires monthly · \(state.resetLabel)",
-                            detail: "Separate monthly allowance in Workspace — unused seconds and avatars do not roll over."
+                            when: "Expires monthly · \(state.vidsResetLabel)",
+                            detail: "Counted per calendar month (Pacific Time), not by billing day. Google shows no remaining amount."
                         )
                         Divider()
                         ExpiryRuleRow(
-                            kind: .monthlyReset,
+                            kind: .rollover90Days,
                             title: "Google Colab (200 Compute Units)",
-                            when: "Expires monthly · \(state.resetLabel)",
-                            detail: "Monthly GPU/accelerator allowance for notebooks."
+                            when: "90-day validity per monthly grant (Rollover)",
+                            detail: "GPU/accelerator allowance for notebooks. Unused units carry over until they are 90 days old."
                         )
                         Divider()
                         ExpiryRuleRow(

@@ -11,12 +11,15 @@ public enum CaptureStatus: String, Codable, Sendable {
 /// Machine-readable snapshot exported to `~/.google-ai-pro-bar/status.json` for AI assistants.
 public struct AIStatusSnapshot: Codable {
     public struct ResetInfo: Codable {
-        /// All three stay `null` until the user has entered the real billing day.
+        /// All `null` while the billing day is neither read from Google nor entered by the user.
         public let billingDayOfMonth: Int?
         public let daysUntilMonthlyReset: Int?
         public let nextResetDateISO: String?
+        /// `user` (typed in) or `google_flow` (read from the Flow account panel).
+        public let source: String?
 
-        public init(billingDayOfMonth: Int?, daysUntilMonthlyReset: Int?, nextResetDateISO: String?) {
+        public init(billingDayOfMonth: Int?, daysUntilMonthlyReset: Int?, nextResetDateISO: String?, source: String? = nil) {
+            self.source = source
             self.billingDayOfMonth = billingDayOfMonth
             self.daysUntilMonthlyReset = daysUntilMonthlyReset
             self.nextResetDateISO = nextResetDateISO
@@ -28,6 +31,7 @@ public struct AIStatusSnapshot: Codable {
             try c.encode(billingDayOfMonth, forKey: .billingDayOfMonth)
             try c.encode(daysUntilMonthlyReset, forKey: .daysUntilMonthlyReset)
             try c.encode(nextResetDateISO, forKey: .nextResetDateISO)
+            try c.encode(source, forKey: .source)
         }
     }
 

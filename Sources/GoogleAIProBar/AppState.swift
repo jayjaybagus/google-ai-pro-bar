@@ -22,7 +22,7 @@ final class AppState: ObservableObject {
 
     @Published var selectedSection: NavSection = .overview
 
-    /// Monthly billing day (1–31). 0 = not entered yet, so no countdown is shown instead of a made-up one.
+    /// Monthly billing day (1–31) entered by hand. 0 = use the day read from Google Flow.
     @AppStorage("billingDay") var billingDay: Int = 0 { didSet { scheduleExport() } }
     /// Checklist flag: have the $10/mo Cloud credits been claimed in Google AI Studio?
     @AppStorage("cloudCreditsClaimed") var cloudCreditsClaimed: Bool = false { didSet { scheduleExport() } }
@@ -33,7 +33,7 @@ final class AppState: ObservableObject {
     /// Auto-detected active Google Cloud Billing Account ID (stored locally only) to jump straight to `/credits`.
     @AppStorage("detectedBillingAccountId") var detectedBillingAccountId: String = ""
 
-    nonisolated static let liveSections: [NavSection] = [.aiCredits, .cloudBilling, .aiStudio, .storage]
+    nonisolated static let liveSections: [NavSection] = [.flow, .aiCredits, .colab, .cloudBilling, .aiStudio, .storage]
 
     /// Cached web views of the visible tabs, sharing `WKWebsiteDataStore.default()` so one Google login covers all.
     private var webViews: [NavSection: WKWebView] = [:]
@@ -134,6 +134,14 @@ final class AppState: ObservableObject {
     private func refresh(_ section: NavSection) async {
         guard let url = section.liveURL else { return }
         switch section {
+        case .flow:
+            let outcome = await PageReader.read(url, panel: Self.flowPanel, isExpected: { $0.host == url.host },
+                                                isComplete: { UsageParser.flow($0) != nil })
+            record(outcome, for: section) { UsageParser.flow($0).map { .init(flow: $0) } }
+        case .colab:
+            let outcome = await PageReader.read(url, panel: Self.colabPanel, isExpected: { $0.host == url.host },
+                                                isComplete: { UsageParser.colab($0) != nil })
+            record(outcome, for: section) { UsageParser.colab($0).map { .init(colab: $0) } }
         case .aiCredits:
             let outcome = await PageReader.read(url, isExpected: { $0.host == url.host && $0.path.contains("/ai/activity") },
                                                 isComplete: { UsageParser.aiCredits($0) != nil })
@@ -152,6 +160,36 @@ final class AppState: ObservableObject {
             break
         }
     }
+
+    private static let flowPanel = PageReader.Panel(
+        open: """
+        if (document.querySelector('flow-account-panel [role=dialog]')) return;
+        document.querySelector('a[role=button][href*="SignOutOptions"]')?.click();
+        """,
+        text: """
+        const link = document.querySelector('flow-account-panel a[href*="activity"]');
+        return link?.closest('div[aria-label]')?.innerText ?? '';
+        """
+    )
+
+    /// Runtime → View resources. The menu ignores a click at the position it was opened from, hence real coordinates.
+    private static let colabPanel = PageReader.Panel(
+        open: """
+        if (document.querySelector('colab-paid-resources')) return;
+        const press = (el) => {
+            if (!el) return;
+            const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+            for (const type of ['mouseover', 'mousemove', 'mousedown', 'mouseup', 'click'])
+                el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, button: 0, clientX: x, clientY: y, screenX: x, screenY: y }));
+        };
+        press(document.querySelector('#runtime-menu-button'));
+        setTimeout(() => press(document.querySelector('[command="open-resource-viewer"]')), 400);
+        """,
+        text: """
+        const root = document.querySelector('colab-paid-resources')?.shadowRoot;
+        return root ? [...root.children].map((c) => c.innerText ?? '').join('\\n') : '';
+        """
+    )
 
     /// Two pages: the account list has the 30-day spend and the account ID, the credits page has the balances.
     /// Both load at once when the account is already known.
@@ -209,6 +247,8 @@ final class AppState: ObservableObject {
     func liveValue(for section: NavSection) -> String? {
         guard let m = capture(section)?.metrics else { return nil }
         switch section {
+        case .flow: return m.flow.map { "\($0.credits.formatted()) credits" }
+        case .colab: return m.colab.map { "\($0.computeUnits.formatted(.number.precision(.fractionLength(0...1)))) units" }
         case .aiCredits: return m.aiCredits.map { "\($0.balance.formatted()) credits" }
         case .cloudBilling: return m.cloud?.availableCredits.flatMap(CreditSummary.remaining)
         case .aiStudio: return m.aiStudio?.requests.map { "\($0.formatted()) requests" }
@@ -220,6 +260,7 @@ final class AppState: ObservableObject {
     func liveDetail(for section: NavSection) -> String? {
         guard let m = capture(section)?.metrics else { return nil }
         switch section {
+        case .flow: return nextResetDate == nil ? nil : "Resets \(resetLabel)"
         case .cloudBilling:
             let expiry = m.cloud?.availableCredits.flatMap(CreditSummary.nextExpiry).map { "Next expiry \($0)" }
             let spend = m.cloud?.spendLast30Days.map { "\($0) in 30 days" }
@@ -230,7 +271,7 @@ final class AppState: ObservableObject {
             let tokens = s.inputTokens.flatMap { i in s.outputTokens.map { "\(i.formatted()) in / \($0.formatted()) out" } }
             return [tokens, s.timeRange].compactMap { $0 }.joined(separator: " · ")
         case .storage: return m.storage?.percentUsed.map { "\($0.formatted())% used" }
-        case .aiCredits, .overview, .tools: return nil
+        case .aiCredits, .colab, .overview, .tools: return nil
         }
     }
 
@@ -253,7 +294,21 @@ final class AppState: ObservableObject {
 
     var lastSyncDate: Date? { syncInfo.finishedAtISO.flatMap { ISO8601DateFormatter().date(from: $0) } }
 
-    var nextResetDate: Date? { ResetCalculator.nextReset(billingDay: billingDay, today: Date()) }
+    /// Day read from Flow, so nobody has to look it up. A day entered by hand wins.
+    var detectedBillingDay: Int? {
+        (capture(.flow)?.metrics?.flow?.resetDateISO?.suffix(2)).flatMap { Int($0) }
+    }
+
+    var billingDayLabel: String {
+        if billingDay > 0 { return String(billingDay) }
+        return detectedBillingDay.map { "\($0) (from Flow)" } ?? "not set"
+    }
+
+    var nextResetDate: Date? { ResetCalculator.nextReset(billingDay: billingDay > 0 ? billingDay : detectedBillingDay ?? 0, today: Date()) }
+    /// Google Vids counts by calendar month, not by billing day.
+    var vidsResetLabel: String {
+        ResetCalculator.nextReset(billingDay: 1, today: Date()).map { "Resets \(Self.dateString($0, "MMM d"))" } ?? ""
+    }
     var daysUntilMonthlyReset: Int? { nextResetDate.map { ResetCalculator.days(from: Date(), to: $0) } }
 
     /// "in 5d (Jan 1)", or a hint while the billing day is unknown.
@@ -341,9 +396,10 @@ final class AppState: ObservableObject {
             plan: "Google AI Pro",
             sync: syncInfo,
             reset: .init(
-                billingDayOfMonth: billingDay > 0 ? billingDay : nil,
+                billingDayOfMonth: billingDay > 0 ? billingDay : detectedBillingDay,
                 daysUntilMonthlyReset: daysUntilMonthlyReset,
-                nextResetDateISO: nextResetDate.map { Self.dateString($0, "yyyy-MM-dd") }
+                nextResetDateISO: nextResetDate.map { Self.dateString($0, "yyyy-MM-dd") },
+                source: billingDay > 0 ? "user" : detectedBillingDay == nil ? nil : "google_flow"
             ),
             balances: .init(
                 aiCreditsLabel: lastAiCreditsText,
